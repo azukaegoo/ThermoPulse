@@ -1,0 +1,23 @@
+name: thermopulse
+
+services:
+  backend:
+    build:
+      context: ./backend
+    environment:
+      DATABASE_URL: sqlite:///thermopulse/data/thermopulse.db
+    volumes:
+      - thermopulse-data:/thermopulse/data
+    expose:
+      - "8080"
+
+  frontend:
+    build:
+      context: ./frontend
+    ports:
+      - "127.0.0.1:3000:80"
+    depends_on:
+      - backend
+
+volumes:
+  thermopulse-data:
