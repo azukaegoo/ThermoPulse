@@ -1,0 +1,20 @@
+# Rust
+target/
+
+# Node.js
+node_modules/
+
+# Python
+__pycache__/
+.venv/
+
+# IDE
+.idea/
+
+# Environment variables
+.env
+
+# Local databases
+*.db
+*.sqlite
+*.sqlite3
