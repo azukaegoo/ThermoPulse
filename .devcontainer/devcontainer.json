@@ -1,0 +1,42 @@
+
+{
+  "name": "ThermoPulse Development",
+
+  "image": "mcr.microsoft.com/devcontainers/base:bookworm",
+
+  "features": {
+    "ghcr.io/devcontainers/features/rust:1": {
+      "version": "1.94.0"
+    },
+    "ghcr.io/devcontainers/features/node:1": {
+      "version": "24.15.0"
+    },
+    "ghcr.io/devcontainers/features/python:1": {
+      "version": "3.12.6"
+    },
+    "ghcr.io/devcontainers/features/docker-in-docker:4": {}
+  },
+
+  "forwardPorts": [3000],
+
+  "portsAttributes": {
+    "3000": {
+      "label": "ThermoPulse"
+    }
+  },
+
+  "postCreateCommand": "npm install -g npm@10.9.0 && npm ci --prefix frontend && cargo check --manifest-path backend/Cargo.toml",
+
+  "postStartCommand": "docker compose up -d --build",
+
+  "customizations": {
+    "vscode": {
+      "extensions": [
+        "rust-lang.rust-analyzer",
+        "ms-python.python",
+        "bradlc.vscode-tailwindcss",
+        "ms-azuretools.vscode-docker"
+      ]
+    }
+  }
+}
