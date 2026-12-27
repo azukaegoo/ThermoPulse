@@ -1,0 +1,298 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>My Devices | ThermoPulse</title>
+
+    <link rel="stylesheet" href="../static/css/output.css">
+    <script src="../static/js/devices.js" defer></script>
+</head>
+
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
+
+<!-- Header -->
+<header class="border-b border-slate-200 bg-white">
+
+    <div class="mx-auto max-w-6xl px-6 py-5 flex
+                    flex-wrap items-center justify-between gap-4">
+
+        <a href="/" class="flex items-center gap-3">
+
+            <svg xmlns="http://www.w3.org/2000/svg"
+                 class="h-9 w-9 text-teal-700"
+                 viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="1.8"
+                 stroke-linecap="round" aria-hidden="true">
+                <path d="M2 12h5l3-7 4 14 3-7h5"/>
+            </svg>
+
+            <span class="text-2xl font-bold text-teal-800">
+                    Thermo<span class="text-orange-500">Pulse</span>
+                </span>
+
+        </a>
+
+        <nav class="flex items-center gap-6 text-sm font-medium">
+
+            <a href="/devices.html"
+               aria-current="page"
+               class="font-semibold text-teal-700">
+                My Devices
+            </a>
+
+            <a href="/" class="text-slate-600 hover:text-teal-700">
+                Home
+            </a>
+
+        </nav>
+
+    </div>
+
+</header>
+
+<main class="mx-auto w-full max-w-6xl flex-1 px-6 py-10">
+
+    <!-- Page heading -->
+    <div class="mb-8 flex flex-wrap items-center
+                    justify-between gap-4">
+
+        <div>
+            <h1 class="text-3xl font-bold">My Devices</h1>
+
+            <p class="mt-2 text-slate-600">
+                Select a monitoring device or explore the simulation.
+            </p>
+        </div>
+
+        <button id="add-device-btn" type="button"
+                class="flex items-center gap-2 rounded-lg
+                           bg-teal-700 px-5 py-3 font-semibold
+                           text-white hover:bg-teal-800">
+
+            <span class="text-xl" aria-hidden="true">+</span>
+            Add Device
+
+        </button>
+
+    </div>
+
+    <!-- Registered devices -->
+    <section class="mb-10">
+
+        <h2 class="mb-4 text-xl font-semibold">
+            Registered devices
+        </h2>
+
+        <div id="device-list"
+             class="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+
+            <!-- Empty state -->
+            <div id="empty-state"
+                 class="col-span-full rounded-xl border
+                            border-dashed border-slate-300
+                            bg-white p-10 text-center">
+
+                <svg xmlns="http://www.w3.org/2000/svg"
+                     class="mx-auto mb-4 h-10 w-10 text-slate-400"
+                     viewBox="0 0 24 24" fill="none"
+                     stroke="currentColor" stroke-width="1.5"
+                     aria-hidden="true">
+
+                    <rect x="5" y="5" width="14" height="14" rx="2"/>
+                    <path d="M9 1v4M15 1v4M9 19v4M15 19v4
+                                 M1 9h4M1 15h4M19 9h4M19 15h4"/>
+                    <rect x="9" y="9" width="6" height="6" rx="1"/>
+
+                </svg>
+
+                <h3 class="font-semibold text-slate-700">
+                    No registered devices
+                </h3>
+
+                <p class="mt-2 text-sm text-slate-500">
+                    Add a ThermoPulse device to begin monitoring.
+                </p>
+
+            </div>
+
+        </div>
+
+    </section>
+
+    <!-- Simulation -->
+    <section>
+
+        <h2 class="mb-4 text-xl font-semibold">Simulation</h2>
+
+        <article class="max-w-md rounded-xl border
+                            border-slate-200 bg-white p-6">
+
+            <div class="flex items-start justify-between gap-4">
+
+                <div class="flex items-center gap-3">
+
+                    <svg xmlns="http://www.w3.org/2000/svg"
+                         class="h-9 w-9 text-teal-700"
+                         viewBox="0 0 24 24" fill="none"
+                         stroke="currentColor" stroke-width="1.7"
+                         aria-hidden="true">
+
+                        <path d="M2 12h5l3-7 4 14 3-7h5"/>
+
+                    </svg>
+
+                    <div>
+                        <h3 class="font-semibold">
+                            Demo Device
+                        </h3>
+
+                        <p class="text-sm text-slate-500">
+                            Virtual monitoring device
+                        </p>
+                    </div>
+
+                </div>
+
+                <span class="rounded-full bg-amber-100 px-3 py-1
+                                 text-xs font-medium text-amber-800">
+                        Simulated
+                    </span>
+
+            </div>
+
+            <div class="my-5 border-t border-slate-200"></div>
+
+            <dl class="space-y-3 text-sm">
+
+                <div class="flex justify-between">
+                    <dt class="text-slate-500">Data source</dt>
+                    <dd class="font-medium">Simulation</dd>
+                </div>
+
+                <div class="flex justify-between">
+                    <dt class="text-slate-500">Signal</dt>
+                    <dd class="font-medium">ECG</dd>
+                </div>
+
+                <div class="flex justify-between">
+                    <dt class="text-slate-500">Environment</dt>
+                    <dd class="font-medium">Temperature & humidity</dd>
+                </div>
+
+            </dl>
+
+            <a href="/dashboard.html?device=demo"
+               class="mt-6 block rounded-lg bg-teal-700 px-4 py-3
+                          text-center font-semibold text-white
+                          hover:bg-teal-800">
+
+                Open Dashboard
+
+            </a>
+
+        </article>
+
+    </section>
+
+</main>
+
+<!-- Add Device modal -->
+<dialog id="device-modal"
+        aria-labelledby="device-modal-title"
+        class="fixed inset-0 m-auto w-11/12 max-w-md
+                   max-h-[90vh] overflow-y-auto rounded-2xl
+                   bg-white p-8 shadow-2xl">
+
+    <div class="mb-5 flex items-center justify-between">
+
+        <h2 id="device-modal-title"
+            class="text-2xl font-bold text-teal-800">
+            Add Device
+        </h2>
+
+        <button id="close-device-modal" type="button"
+                aria-label="Close dialog"
+                class="text-3xl text-slate-500 hover:text-slate-900">
+            &times;
+        </button>
+
+    </div>
+
+    <p id="device-message" role="status" aria-live="polite"
+       class="mb-4 hidden text-sm">
+    </p>
+
+    <form id="add-device-form" method="post" class="space-y-4">
+
+        <div>
+            <label for="device-name"
+                   class="mb-2 block text-sm font-medium">
+                Device name
+            </label>
+
+            <input id="device-name" name="name" type="text"
+                   placeholder="e.g. Living room"
+                   maxlength="80" required
+                   class="w-full rounded-lg border border-slate-300
+                              px-4 py-3 focus:outline-none
+                              focus:ring-2 focus:ring-teal-700">
+        </div>
+
+        <div>
+            <label for="device-id"
+                   class="mb-2 block text-sm font-medium">
+                Device ID
+            </label>
+
+            <input id="device-id" name="device_id" type="text"
+                   autocomplete="off" required
+                   class="w-full rounded-lg border border-slate-300
+                              px-4 py-3 focus:outline-none
+                              focus:ring-2 focus:ring-teal-700">
+        </div>
+
+        <div>
+            <label for="pairing-code"
+                   class="mb-2 block text-sm font-medium">
+                Pairing code
+            </label>
+
+            <input id="pairing-code" name="pairing_code"
+                   type="password" autocomplete="off" required
+                   class="w-full rounded-lg border border-slate-300
+                              px-4 py-3 focus:outline-none
+                              focus:ring-2 focus:ring-teal-700">
+
+            <p class="mt-2 text-xs text-slate-500">
+                Enter the pairing code provided by your device.
+            </p>
+        </div>
+
+        <button type="submit"
+                class="w-full rounded-lg bg-teal-700 py-3
+                           font-semibold text-white hover:bg-teal-800">
+
+            Add Device
+
+        </button>
+
+    </form>
+
+</dialog>
+
+<footer class="border-t border-slate-200 bg-white
+                   px-6 py-6 text-center text-sm text-slate-500">
+
+    <p>ThermoPulse &middot; Group 6</p>
+
+    <p class="mt-2">
+        Educational prototype — not intended for clinical diagnosis.
+    </p>
+
+</footer>
+
+</body>
+</html>
