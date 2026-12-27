@@ -27,7 +27,7 @@
 
   "postCreateCommand": "npm install -g npm@10.9.0 && npm ci --prefix frontend && cargo check --manifest-path backend/Cargo.toml",
 
-  "postStartCommand": "docker compose up -d --build",
+  "postStartCommand": "if [ \"$(git branch --show-current)\" = \"main\" ] && [ -z \"$(git status --porcelain)\" ]; then git pull --ff-only origin main; else echo 'Skipping automatic Git pull'; fi && docker compose up -d --build",
 
   "customizations": {
     "vscode": {
