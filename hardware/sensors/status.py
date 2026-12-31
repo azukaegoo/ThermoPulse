@@ -1,91 +1,38 @@
-import os
-import ssl
-import time
-import json
+import math
 
-from pathlib import Path
-from urllib.request import Request, urlopen
-from urllib.error import HTTPError, URLError
-from sensors.status import get_sensor_status
+from sensors.adc import ADS7830
+from sensors.thermistor import read_environment
 
 
-HEARTBEAT_INTERVAL = 5
-
-TLS_DIR = Path.home() / ".config" / "thermopulse" / "tls"
-
-
-def create_ssl_context():
-    context = ssl.create_default_context(
-        cafile=str(TLS_DIR / "ca.crt")
-    )
-
-    context.load_cert_chain(
-        certfile=str(TLS_DIR / "device.crt"),
-        keyfile=str(TLS_DIR / "device.key")
-    )
-
-    return context
-
-
-def send_heartbeat(server_url, context, report):
-    request = Request(
-        url=f"{server_url}/heartbeat",
-        data=json.dumps(report).encode("utf-8"),
-        headers={
-            "Content-Type": "application/json"
-        },
-        method="POST"
-    )
-
-    with urlopen(
-            request,
-            context=context,
-            timeout=5
-    ) as response:
-        return response.status
-
-
-def main():
-    server_url = os.getenv(
-        "THERMOPULSE_SERVER_URL", ""
-    ).rstrip("/")
-
-    if not server_url.startswith("https://"):
-        raise SystemExit(
-            "Configure a valid HTTPS server URL."
-        )
-
-    context = create_ssl_context()
-
-    print("ThermoPulse heartbeat started.")
+def check_temperature():
+    adc = None
 
     try:
-        while True:
+        adc = ADS7830()
+        reading = read_environment(adc)
+
+        temperature = reading.get("temperature")
+
+        return (
+                isinstance(temperature, (int, float))
+                and math.isfinite(temperature)
+        )
+
+    except (OSError, ValueError) as error:
+        print(f"Temperature sensor unavailable: {error}")
+        return False
+
+    finally:
+        if adc is not None:
             try:
-                report = get_sensor_status()
-                status = send_heartbeat(
-                    server_url,
-                    context,
-                    report
-                )
-
-                if status == 204:
-                    print(f"Heartbeat accepted: {report}")
-                else:
-                    print(f"Unexpected response: {status}")
-
-            except HTTPError as error:
-                print(f"Server error: {error.code}")
-                error.close()
-
-            except (URLError, OSError) as error:
-                print(f"Connection error: {error}")
-
-            time.sleep(HEARTBEAT_INTERVAL)
-
-    except KeyboardInterrupt:
-        print("\nHeartbeat stopped.")
+                adc.close()
+            except OSError as error:
+                print(f"ADC cleanup error: {error}")
 
 
-if __name__ == "__main__":
-    main()
+def get_sensor_status():
+    return {
+        "temperature": check_temperature(),
+        "humidity": False,
+        "ecg": False
+    }
