@@ -1,14 +1,47 @@
-use axum::{Router, routing::get};
+use sea_orm::Database;
+use sea_orm_migration::MigratorTrait;
+
+use thermopulse_backend::{config::Config, create_app, hardware, migrations::Migrator};
 
 #[tokio::main]
-async fn main() {
-    let app = Router::new().route("/health", get(health_check));
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    // Load configuration
+    let config = Config::from_env();
 
-    let listener = tokio::net::TcpListener::bind("0.0.0.0:8080").await.unwrap();
+    // Connect to SQLite
+    let db = Database::connect(config.database_url.as_str()).await?;
 
-    axum::serve(listener, app).await.unwrap();
-}
+    println!("Database connected successfully");
 
-async fn health_check() -> &'static str {
-    "ThermoPulse backend is running"
+    // Apply pending migrations
+    Migrator::up(&db, None).await?;
+
+    println!("Database migrations completed");
+
+    // Initialize web application
+    let app = create_app(db.clone(), config.session_cookie_secure, config.pairing).await?;
+
+    let listener = tokio::net::TcpListener::bind(&config.server_address).await?;
+
+    println!("ThermoPulse running on {}", config.server_address);
+
+    // Initialize hardware server when configured
+    if let Some(token) = config.hardware_gateway_token {
+        let hardware_app = hardware::router(db, token);
+
+        let hardware_listener = tokio::net::TcpListener::bind("0.0.0.0:8081").await?;
+
+        println!("Hardware server running on port 8081");
+
+        tokio::try_join!(
+            async move { axum::serve(listener, app).await },
+            async move { axum::serve(hardware_listener, hardware_app).await }
+        )?;
+    } else {
+        println!("Hardware server disabled");
+
+        axum::serve(listener, app).await?;
+    }
+
+    Ok(())
 }

@@ -84,10 +84,35 @@ authModal.addEventListener("close", () => {
 
 
 // Registration validation
-registerForm.addEventListener("submit", event => {
-    event.preventDefault();
+async function postAuth(endpoint, data) {
+    const response = await fetch(`/api/auth/${endpoint}`, {
+        method: "POST",
+        credentials: "same-origin",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify(data)
+    });
 
-    const email = document.getElementById("register-email").value;
+    if (!response.ok) {
+        const message = await response.text();
+
+        if ([400, 401, 409].includes(response.status)) {
+            throw new Error(message || "Authentication failed.");
+        }
+
+        throw new Error("Unable to complete the request. Please try again.");
+    }
+
+    return response;
+}
+//registration
+registerForm.addEventListener("submit", async event => {
+    event.preventDefault();
+    clearMessage();
+
+    const name = document.getElementById("register-name").value.trim();
+    const email = document.getElementById("register-email").value.trim();
 
     const password = document.getElementById("register-password").value;
     const confirmPassword = document.getElementById("confirm-password").value;
@@ -97,23 +122,75 @@ registerForm.addEventListener("submit", event => {
         return;
     }
 
-    registerForm.reset();
+    const submitButton = registerForm.querySelector('button[type="submit"]');
 
-    openAuthModal("login");
+    submitButton.disabled = true;
 
-    document.getElementById("login-email").value = email;
+    try {
+        await postAuth("register", {
+            name,
+            email,
+            password
+        });
 
-    showMessage(
-        "Demo: registration validated. No account has been created."
-    );
+        registerForm.reset();
+
+        openAuthModal("login");
+
+        document.getElementById("login-email").value = email;
+
+        showMessage("Account created successfully. Please log in.");
+
+    } catch (error) {
+        showMessage(error.message, true);
+
+    } finally {
+        submitButton.disabled = false;
+    }
 });
 
-
-// Login placeholder
-loginForm.addEventListener("submit", event => {
+//login
+loginForm.addEventListener("submit", async event => {
     event.preventDefault();
+    clearMessage();
 
-    showMessage(
-        "Authentication will be available when the backend is connected."
-    );
+    const email = document.getElementById("login-email").value.trim();
+    const password = document.getElementById("login-password").value;
+
+    const submitButton = loginForm.querySelector('button[type="submit"]');
+
+    submitButton.disabled = true;
+
+    try {
+        await postAuth("login", {
+            email,
+            password
+        });
+
+        loginForm.reset();
+
+        window.location.href = "/devices.html";
+
+    } catch (error) {
+        showMessage(error.message, true);
+
+    } finally {
+        submitButton.disabled = false;
+    }
+});
+
+window.addEventListener("pageshow", async () => {
+    try {
+        const response = await fetch("/api/auth/me", {
+            credentials: "same-origin",
+            cache: "no-store"
+        });
+
+        if (response.ok) {
+            window.location.replace("/devices.html");
+        }
+
+    } catch (error) {
+        console.error("Session check failed.");
+    }
 });

@@ -12,6 +12,7 @@
 
     <script defer src="../static/js/vendor/d3.min.js"></script>
     <script defer src="../static/js/dashboard.js"></script>
+    <script src="../static/js/auth.js" defer></script>
 </head>
 
 <body class="min-h-screen bg-slate-50 text-slate-900">
@@ -21,27 +22,27 @@
     <nav class="mx-auto flex max-w-7xl flex-wrap
                 items-center justify-between gap-4 px-6 py-5">
 
-        <a href="/index.html"
+        <a href="#"
            class="text-2xl font-bold text-teal-800">
             Thermo<span class="text-orange-500">Pulse</span>
         </a>
 
         <div class="flex items-center gap-6 text-sm font-medium">
 
-            <a href="/devices.html"
-               class="text-teal-700">
+            <span aria-current="page"
+                  class="font-semibold text-teal-700">
                 Dashboard
-            </a>
+            </span>
 
             <a href="/devices.html"
                class="text-slate-600 hover:text-teal-700">
                 My Devices
             </a>
 
-            <a href="/index.html"
-               class="text-slate-600 hover:text-teal-700">
-                Home
-            </a>
+            <button id="logout-btn" type="button"
+                    class="text-slate-600 hover:text-red-600">
+                Sign out
+            </button>
 
         </div>
     </nav>

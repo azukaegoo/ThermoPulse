@@ -6,6 +6,7 @@ node_modules/
 
 # Python
 __pycache__/
+*.pyc
 .venv/
 
 # IDE
@@ -18,3 +19,12 @@ __pycache__/
 *.db
 *.sqlite
 *.sqlite3
+*.db-wal
+*.db-shm
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+
+# Local TLS certificates and private keys
+/.certs/

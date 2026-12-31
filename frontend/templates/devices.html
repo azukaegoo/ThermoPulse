@@ -9,6 +9,7 @@
 
     <link rel="stylesheet" href="../static/css/output.css">
     <script src="../static/js/devices.js" defer></script>
+    <script src="../static/js/auth.js" defer></script>
 </head>
 
 <body class="min-h-screen flex flex-col bg-slate-50 text-slate-900">
@@ -19,7 +20,7 @@
     <div class="mx-auto max-w-6xl px-6 py-5 flex
                     flex-wrap items-center justify-between gap-4">
 
-        <a href="/" class="flex items-center gap-3">
+        <a href="#" class="flex items-center gap-3">
 
             <svg xmlns="http://www.w3.org/2000/svg"
                  class="h-9 w-9 text-teal-700"
@@ -43,9 +44,16 @@
                 My Devices
             </a>
 
-            <a href="/" class="text-slate-600 hover:text-teal-700">
-                Home
+            <a id="dashboard-link"
+               href="/dashboard.html?device=demo"
+               class="text-slate-600 hover:text-teal-700">
+                Dashboard
             </a>
+
+            <button id="logout-btn" type="button"
+                    class="text-slate-600 hover:text-red-600">
+                Sign out
+            </button>
 
         </nav>
 

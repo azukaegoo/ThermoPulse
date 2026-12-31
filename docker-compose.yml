@@ -5,7 +5,11 @@ services:
     build:
       context: ./backend
     environment:
-      DATABASE_URL: sqlite:///thermopulse/data/thermopulse.db
+      DATABASE_URL: "sqlite:///thermopulse/data/thermopulse.db?mode=rwc"
+      SESSION_COOKIE_SECURE: "false"
+      PAIRING_DEVICE_ID: "${PAIRING_DEVICE_ID:-}"
+      PAIRING_CODE: "${PAIRING_CODE:-}"
+      HARDWARE_GATEWAY_TOKEN: "${HARDWARE_GATEWAY_TOKEN:-}"
     volumes:
       - thermopulse-data:/thermopulse/data
     expose:
@@ -18,6 +22,28 @@ services:
       - "127.0.0.1:3000:80"
     depends_on:
       - backend
+
+  hardware-gateway:
+    image: nginx:stable-alpine
+
+    profiles:
+      - hardware
+
+    depends_on:
+      - backend
+
+    environment:
+      HARDWARE_GATEWAY_TOKEN: "${HARDWARE_GATEWAY_TOKEN:-}"
+      NGINX_ENVSUBST_FILTER: "^HARDWARE_GATEWAY_TOKEN$$"
+
+    ports:
+      - "${HARDWARE_BIND_IP:-127.0.0.1}:${HARDWARE_PORT:-8443}:8443"
+
+    volumes:
+      - ./gateway/nginx.conf:/etc/nginx/templates/default.conf.template:ro
+      - ./.certs/server.crt:/etc/nginx/server.crt:ro
+      - ./.certs/server.key:/etc/nginx/server.key:ro
+      - ./.certs/ca.crt:/etc/nginx/ca.crt:ro
 
 volumes:
   thermopulse-data:
