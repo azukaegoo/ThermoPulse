@@ -1,3 +1,13 @@
+/**
+ * @typedef {Object} DeviceResponse
+ * @property {string} id
+ * @property {string} name
+ * @property {string} created_at
+ * @property {string|null} last_seen_at
+ * @property {string} connection_status
+ */
+
+
 (() => {
     const deviceModal = document.getElementById("device-modal");
     const deviceForm = document.getElementById("add-device-form");
@@ -50,6 +60,39 @@
         return `/dashboard.html?device=${encodeURIComponent(deviceId)}`;
     }
 
+    function updateConnectionStatus(element, status) {
+        const styles = {
+            online: {
+                text: "Online",
+                classes: "bg-green-100 text-green-700"
+            },
+            offline: {
+                text: "Offline",
+                classes: "bg-red-100 text-red-700"
+            },
+            not_connected: {
+                text: "Not connected",
+                classes: "bg-slate-100 text-slate-600"
+            },
+            unknown: {
+                text: "Status unavailable",
+                classes: "bg-amber-100 text-amber-800"
+            }
+        };
+
+        const state = styles[status] || styles.unknown;
+
+        element.className =
+            "mt-4 inline-block rounded-full px-3 py-1 " +
+            "text-xs font-medium " + state.classes;
+
+        element.textContent = state.text;
+    }
+
+
+    /**
+     * @param {DeviceResponse} device
+     */
     // Create a registered device card
     function createDeviceCard(device) {
         const card = document.createElement("article");
@@ -69,11 +112,12 @@
 
         const status = document.createElement("span");
 
-        status.className =
-            "mt-4 inline-block rounded-full bg-slate-100 " +
-            "px-3 py-1 text-xs font-medium text-slate-600";
+        status.dataset.deviceStatus = device.id;
 
-        status.textContent = "Connection not verified";
+        updateConnectionStatus(
+            status,
+            device.connection_status
+        );
 
         const dashboard = document.createElement("a");
 
@@ -89,6 +133,8 @@
 
         return card;
     }
+
+
 
     // Retrieve registered devices
     async function loadDevices() {
@@ -107,6 +153,7 @@
                 throw new Error("Unable to retrieve devices.");
             }
 
+            /** @type {DeviceResponse[]} */
             const devices = await response.json();
 
             deviceList.replaceChildren();
@@ -140,6 +187,67 @@
                 "Unable to load registered devices. Please try again.";
 
             deviceList.replaceChildren(errorMessage);
+        }
+    }
+
+    let refreshingStatuses = false;
+
+    async function refreshDeviceStatuses() {
+        if (
+            refreshingStatuses ||
+            document.hidden ||
+            !deviceList.querySelector("[data-device-status]")
+        ) {
+            return;
+        }
+
+        refreshingStatuses = true;
+
+        try {
+            const response = await fetch("/api/devices", {
+                credentials: "same-origin",
+                cache: "no-store"
+            });
+
+            if (response.status === 401) {
+                window.location.replace("/");
+                return;
+            }
+
+            if (!response.ok) {
+                throw new Error("Unable to retrieve device status.");
+            }
+
+            /** @type {DeviceResponse[]} */
+            const devices = await response.json();
+
+            const statuses = new Map(
+                devices.map(device => [
+                    device.id,
+                    device.connection_status
+                ])
+            );
+
+            deviceList
+                .querySelectorAll("[data-device-status]")
+                .forEach(element => {
+                    const deviceId = element.dataset.deviceStatus;
+
+                    updateConnectionStatus(
+                        element,
+                        statuses.get(deviceId) || "unknown"
+                    );
+                });
+
+        } catch (error) {
+            deviceList
+                .querySelectorAll("[data-device-status]")
+                .forEach(element => {
+                    updateConnectionStatus(element, "unknown");
+                });
+
+        } finally {
+            refreshingStatuses = false;
         }
     }
 
@@ -212,7 +320,19 @@
             document.getElementById("pairing-code").value = "";
         }
     });
-
     // Load devices when the page is opened
     window.addEventListener("pageshow", loadDevices);
+
+    // Refresh connection status every five seconds
+    window.setInterval(refreshDeviceStatuses, 5000);
+
+    // Refresh status when the user returns to the page
+    document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) {
+            void refreshDeviceStatuses();
+        }
+    });
+
 })();
+
+

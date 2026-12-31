@@ -1,5 +1,6 @@
 use axum::{
     Router,
+    body::Bytes,
     extract::State,
     http::{HeaderMap, StatusCode},
     routing::post,
@@ -9,6 +10,7 @@ use chrono::Utc;
 
 use sea_orm::{ActiveModelTrait, DatabaseConnection, EntityTrait, Set};
 
+use serde::Deserialize;
 use subtle::ConstantTimeEq;
 
 use crate::models::device;
@@ -25,9 +27,18 @@ pub fn router(db: DatabaseConnection, gateway_token: String) -> Router {
         .with_state(HardwareState { db, gateway_token })
 }
 
+#[derive(Deserialize, Default)]
+#[serde(deny_unknown_fields)]
+struct SensorReport {
+    temperature: Option<bool>,
+    humidity: Option<bool>,
+    ecg: Option<bool>,
+}
+
 async fn heartbeat(
     State(state): State<HardwareState>,
     headers: HeaderMap,
+    body: Bytes,
 ) -> Result<StatusCode, StatusCode> {
     // Authenticate the internal hardware gateway
     let token = headers
@@ -66,6 +77,13 @@ async fn heartbeat(
         return Err(StatusCode::UNAUTHORIZED);
     }
 
+    // Parse the sensor availability report
+    let report: SensorReport = if body.is_empty() {
+        SensorReport::default()
+    } else {
+        serde_json::from_slice(&body).map_err(|_| StatusCode::BAD_REQUEST)?
+    };
+
     // Find the registered device
     let registered_device = device::Entity::find_by_id(device_id.to_string())
         .one(&state.db)
@@ -77,6 +95,9 @@ async fn heartbeat(
     let mut active_device: device::ActiveModel = registered_device.into();
 
     active_device.last_seen_at = Set(Some(Utc::now().to_rfc3339()));
+    active_device.temperature_available = Set(report.temperature);
+    active_device.humidity_available = Set(report.humidity);
+    active_device.ecg_available = Set(report.ecg);
 
     active_device
         .update(&state.db)

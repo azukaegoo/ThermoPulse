@@ -44,6 +44,398 @@ if (isDemo) {
     }
 }
 
+function setHardwareBadge(id, text, tone) {
+    const element = document.getElementById(id);
+
+    const styles = {
+        success: "bg-green-100 text-green-700",
+        danger: "bg-red-100 text-red-700",
+        warning: "bg-amber-100 text-amber-800",
+        neutral: "bg-slate-100 text-slate-600"
+    };
+
+    element.textContent = text;
+
+    if (id === "hardware-connection-status") {
+        connectionStatus.textContent = text;
+    }
+
+    element.className =
+        "inline-block rounded-full px-3 py-1 " +
+        "text-xs font-medium " +
+        (styles[tone] || styles.neutral);
+}
+
+function displaySensorStatus(id, available) {
+    if (available === true) {
+        setHardwareBadge(id, "Available", "success");
+    } else if (available === false) {
+        setHardwareBadge(id, "Unavailable", "neutral");
+    } else {
+        setHardwareBadge(id, "Unknown", "neutral");
+    }
+}
+
+let refreshingHardwareStatus = false;
+
+async function refreshHardwareStatus() {
+    if (
+        isDemo ||
+        !deviceId ||
+        document.hidden ||
+        refreshingHardwareStatus
+    ) {
+        return;
+    }
+
+    refreshingHardwareStatus = true;
+
+    try {
+        const response = await fetch(
+            `/api/devices/${encodeURIComponent(deviceId)}`,
+            {
+                credentials: "same-origin",
+                cache: "no-store"
+            }
+        );
+
+        if (response.status === 401) {
+            window.location.replace("/");
+            return;
+        }
+
+        if (!response.ok) {
+            showUnknownHardwareStatus();
+            return;
+        }
+
+        const device = await response.json();
+
+        switch (device.connection_status) {
+            case "online":
+                setHardwareBadge(
+                    "hardware-connection-status",
+                    "Online", "success"
+                );
+                break;
+
+            case "offline":
+                setHardwareBadge(
+                    "hardware-connection-status",
+                    "Offline", "danger"
+                );
+                break;
+
+            default:
+                setHardwareBadge(
+                    "hardware-connection-status",
+                    "Not connected", "neutral"
+                );
+        }
+
+        const sensors = device.connection_status === "online"
+            ? device.sensors
+            : {};
+
+        hardwareReady =
+            device.connection_status === "online" &&
+            (
+                sensors?.temperature === true ||
+                sensors?.humidity === true ||
+                sensors?.ecg === true
+            );
+
+        updateRealSessionButtons();
+
+        document.getElementById("device-name").textContent =
+            device.name;
+
+        displaySensorStatus(
+            "hardware-temperature-status",
+            sensors?.temperature
+        );
+
+        displaySensorStatus(
+            "hardware-humidity-status",
+            sensors?.humidity
+        );
+
+        displaySensorStatus(
+            "hardware-ecg-status",
+            sensors?.ecg
+        );
+
+    } catch (error) {
+        showUnknownHardwareStatus();
+
+    } finally {
+        refreshingHardwareStatus = false;
+    }
+}
+
+function showUnknownHardwareStatus() {
+
+    hardwareReady = false;
+
+    updateRealSessionButtons();
+
+    setHardwareBadge(
+        "hardware-connection-status",
+        "Status unavailable",
+        "warning"
+    );
+
+    displaySensorStatus(
+        "hardware-temperature-status",
+        null
+    );
+
+    displaySensorStatus(
+        "hardware-humidity-status",
+        null
+    );
+
+    displaySensorStatus(
+        "hardware-ecg-status",
+        null
+    );
+}
+
+// Real monitoring session state
+let hardwareReady = false;
+let activeSession = null;
+let sessionKnown = false;
+let sessionBusy = false;
+
+// Update real session controls
+function updateRealSessionButtons() {
+    if (isDemo) {
+        return;
+    }
+
+    startButton.disabled =
+        sessionBusy ||
+        !sessionKnown ||
+        !hardwareReady ||
+        activeSession !== null;
+
+    stopButton.disabled =
+        sessionBusy ||
+        !sessionKnown ||
+        activeSession === null;
+}
+
+// Communicate with the session API
+async function sessionRequest(uri, method = "GET") {
+    const response = await fetch(uri, {
+        method: method,
+        credentials: "same-origin",
+        cache: "no-store"
+    });
+
+    if (response.status === 401) {
+        window.location.replace("/");
+        throw new Error("Authentication required.");
+    }
+
+    if (!response.ok) {
+        throw new Error(
+            await response.text() || "Session request failed."
+        );
+    }
+
+    return response.json();
+}
+
+// Update real session duration
+function updateRealSessionDuration() {
+    if (!activeSession) {
+        return;
+    }
+
+    const elapsed = Math.max(
+        0,
+        (Date.now() - Date.parse(activeSession.started_at)) / 1000
+    );
+
+    sessionDuration.textContent = formatDuration(elapsed);
+}
+
+// Display the current monitoring session
+function renderRealSession(session) {
+    clearInterval(timer);
+    timer = null;
+
+    activeSession = session;
+    sessionKnown = true;
+
+    if (session) {
+        sessionStatus.textContent = "Running";
+
+        updateRealSessionDuration();
+
+        timer = setInterval(
+            updateRealSessionDuration,
+            1000
+        );
+    } else {
+        sessionStatus.textContent = "Ready";
+        sessionDuration.textContent = "00:00:00";
+    }
+
+    updateRealSessionButtons();
+}
+
+// Retrieve active session after loading the dashboard
+async function loadActiveSession() {
+    if (isDemo || !deviceId || sessionBusy) {
+        return;
+    }
+
+    sessionBusy = true;
+    updateRealSessionButtons();
+
+    try {
+        const session = await sessionRequest(
+            `/api/devices/${encodeURIComponent(deviceId)}/sessions/active`
+        );
+
+        renderRealSession(session);
+
+    } catch (error) {
+        sessionKnown = false;
+        sessionStatus.textContent = "Status unavailable";
+
+    } finally {
+        sessionBusy = false;
+        updateRealSessionButtons();
+    }
+}
+
+// Start real monitoring session
+async function startRealSession() {
+    if (
+        !hardwareReady ||
+        !sessionKnown ||
+        activeSession ||
+        sessionBusy
+    ) {
+        return;
+    }
+
+    sessionBusy = true;
+    updateRealSessionButtons();
+
+    try {
+        const session = await sessionRequest(
+            `/api/devices/${encodeURIComponent(deviceId)}/sessions`,
+            "POST"
+        );
+
+        renderRealSession(session);
+
+        sourceNotice.textContent =
+            "Session started. Live measurement streaming is not implemented yet.";
+
+    } catch (error) {
+        sourceNotice.textContent = error.message;
+        sessionKnown = false;
+
+    } finally {
+        sessionBusy = false;
+        updateRealSessionButtons();
+
+        if (!sessionKnown) {
+            void loadActiveSession();
+        }
+    }
+}
+
+// Stop real monitoring session
+async function stopRealSession() {
+    if (!activeSession || sessionBusy) {
+        return;
+    }
+
+    sessionBusy = true;
+    updateRealSessionButtons();
+
+    try {
+        const session = await sessionRequest(
+            `/api/sessions/${activeSession.id}/stop`,
+            "POST"
+        );
+
+        renderRealSession(null);
+
+        sessionStatus.textContent = "Stopped";
+
+        const elapsed = Math.max(
+            0,
+            (
+                Date.parse(session.ended_at) -
+                Date.parse(session.started_at)
+            ) / 1000
+        );
+
+        sessionDuration.textContent = formatDuration(elapsed);
+
+        sourceNotice.textContent =
+            "Monitoring session ended.";
+
+    } catch (error) {
+        sourceNotice.textContent = error.message;
+        sessionKnown = false;
+
+    } finally {
+        sessionBusy = false;
+        updateRealSessionButtons();
+
+        if (!sessionKnown) {
+            void loadActiveSession();
+        }
+    }
+}
+
+// Initialize hardware status
+if (isDemo) {
+    setHardwareBadge(
+        "hardware-connection-status",
+        "Simulation",
+        "warning"
+    );
+
+    [
+        "hardware-temperature-status",
+        "hardware-humidity-status",
+        "hardware-ecg-status"
+    ].forEach(id => {
+        setHardwareBadge(id, "Simulated", "warning");
+    });
+
+} else {
+    startButton.disabled = true;
+    stopButton.disabled = true;
+
+    sourceNotice.textContent =
+        "Physical monitoring device.";
+
+    void refreshHardwareStatus();
+    void loadActiveSession();
+
+    window.setInterval(refreshHardwareStatus, 5000);
+
+    document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) {
+            void refreshHardwareStatus();
+            void loadActiveSession();
+        }
+    });
+
+    window.addEventListener("pageshow", () => {
+        void loadActiveSession();
+    });
+}
 
 // Format session duration
 
@@ -332,8 +724,21 @@ function stopSession() {
 
 // Event listeners
 
-startButton.addEventListener("click", startSession);
-stopButton.addEventListener("click", stopSession);
+startButton.addEventListener("click", () => {
+    if (isDemo) {
+        startSession();
+    } else {
+        void startRealSession();
+    }
+});
+
+stopButton.addEventListener("click", () => {
+    if (isDemo) {
+        stopSession();
+    } else {
+        void stopRealSession();
+    }
+});
 
 window.addEventListener("pagehide", () => {
     clearInterval(timer);

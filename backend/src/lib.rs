@@ -6,6 +6,7 @@ pub mod config;
 pub mod hardware;
 pub mod migrations;
 pub mod models;
+mod sessions;
 
 use axum::{Extension, Router, extract::State, http::StatusCode, routing::get};
 
