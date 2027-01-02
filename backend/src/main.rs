@@ -1,7 +1,10 @@
 use sea_orm::Database;
 use sea_orm_migration::MigratorTrait;
 
-use thermopulse_backend::{config::Config, create_app, hardware, migrations::Migrator};
+use axum::Extension;
+use thermopulse_backend::{
+    config::Config, create_app, hardware, migrations::Migrator, realtime::LiveUpdates,
+};
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -18,8 +21,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     println!("Database migrations completed");
 
+    // Initialize shared real-time event channel
+    let live_updates = LiveUpdates::new();
+
     // Initialize web application
-    let app = create_app(db.clone(), config.session_cookie_secure, config.pairing).await?;
+    let app = create_app(db.clone(), config.session_cookie_secure, config.pairing)
+        .await?
+        .layer(Extension(live_updates.clone()));
 
     let listener = tokio::net::TcpListener::bind(&config.server_address).await?;
 
@@ -27,7 +35,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // Initialize hardware server when configured
     if let Some(token) = config.hardware_gateway_token {
-        let hardware_app = hardware::router(db, token);
+        let hardware_app = hardware::router(db, token).layer(Extension(live_updates));
 
         let hardware_listener = tokio::net::TcpListener::bind("0.0.0.0:8081").await?;
 

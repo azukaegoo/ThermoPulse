@@ -7,8 +7,8 @@ use axum::{
 use chrono::Utc;
 
 use sea_orm::{
-    ActiveModelTrait, ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, Set,
-    SqlErr, sea_query::Expr,
+    ActiveModelTrait, ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter, QueryOrder,
+    QuerySelect, Set, SqlErr, sea_query::Expr,
 };
 
 use serde::Serialize;
@@ -16,7 +16,7 @@ use serde::Serialize;
 use crate::{
     authentication::AuthSession,
     devices::connection_status,
-    models::{device, monitoring_session},
+    models::{device, environment_reading, monitoring_session},
 };
 
 type SessionError = (StatusCode, &'static str);
@@ -27,6 +27,13 @@ pub struct SessionResponse {
     pub device_id: String,
     pub started_at: String,
     pub ended_at: Option<String>,
+}
+
+#[derive(Serialize)]
+pub struct EnvironmentReadingResponse {
+    pub timestamp: String,
+    pub temperature: Option<f64>,
+    pub humidity: Option<f64>,
 }
 
 impl From<monitoring_session::Model> for SessionResponse {
@@ -164,4 +171,46 @@ pub async fn stop_session(
         .ok_or((StatusCode::NOT_FOUND, "Monitoring session not found"))?;
 
     Ok(Json(SessionResponse::from(session)))
+}
+
+pub async fn get_environment_readings(
+    State(db): State<DatabaseConnection>,
+    auth_session: AuthSession,
+    Path(session_id): Path<i32>,
+) -> Result<Json<Vec<EnvironmentReadingResponse>>, SessionError> {
+    let user = auth_session
+        .user()
+        .await
+        .ok_or((StatusCode::UNAUTHORIZED, "Authentication required"))?;
+
+    // Verify session ownership
+    let session = monitoring_session::Entity::find_by_id(session_id)
+        .filter(monitoring_session::Column::UserId.eq(user.id))
+        .one(&db)
+        .await
+        .map_err(database_error)?
+        .ok_or((StatusCode::NOT_FOUND, "Monitoring session not found"))?;
+
+    // Retrieve recent environmental readings
+    let mut readings = environment_reading::Entity::find()
+        .filter(environment_reading::Column::SessionId.eq(session.id))
+        .order_by_desc(environment_reading::Column::Timestamp)
+        .limit(120)
+        .all(&db)
+        .await
+        .map_err(database_error)?;
+
+    // Arrange readings in chronological order
+    readings.reverse();
+
+    let response = readings
+        .into_iter()
+        .map(|reading| EnvironmentReadingResponse {
+            timestamp: reading.timestamp,
+            temperature: reading.temperature,
+            humidity: reading.humidity,
+        })
+        .collect();
+
+    Ok(Json(response))
 }

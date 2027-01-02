@@ -7,7 +7,7 @@ use sea_orm::DatabaseConnection;
 
 use crate::{
     authentication::{self, Backend},
-    devices, sessions,
+    devices, realtime, sessions,
 };
 
 pub fn router() -> Router<DatabaseConnection> {
@@ -25,6 +25,11 @@ pub fn router() -> Router<DatabaseConnection> {
             get(sessions::get_active_session),
         )
         .route("/sessions/{id}/stop", post(sessions::stop_session))
+        .route(
+            "/sessions/{id}/readings/environment",
+            get(sessions::get_environment_readings),
+        )
+        .route("/sessions/{id}/live", get(realtime::live_session))
         .route_layer(login_required!(Backend));
 
     let public_routes = Router::new()
