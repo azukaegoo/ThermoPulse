@@ -206,6 +206,8 @@ let hardwareReady = false;
 let activeSession = null;
 let sessionKnown = false;
 let sessionBusy = false;
+let liveSocket = null;
+let reconnectTimer = null;
 
 // Update real session controls
 function updateRealSessionButtons() {
@@ -261,10 +263,78 @@ function updateRealSessionDuration() {
     sessionDuration.textContent = formatDuration(elapsed);
 }
 
+function applyEnvironmentReadings(readings, session) {
+    if (activeSession?.id !== session.id) {
+        return;
+    }
+
+    const startedAt = Date.parse(session.started_at);
+
+    const merged = new Map(
+        environmentData.map(item => [
+            item.timestamp, item
+        ])
+    );
+
+    for (const reading of readings) {
+        const time = (
+            Date.parse(reading.timestamp) - startedAt
+        ) / 1000;
+
+        if (!Number.isFinite(time) || time < 0) {
+            continue;
+        }
+
+        merged.set(reading.timestamp, {
+            timestamp: reading.timestamp,
+            time: time,
+            temperature: reading.temperature,
+            humidity: reading.humidity
+        });
+    }
+
+    const ordered = [...merged.values()]
+        .sort((a, b) => a.time - b.time);
+
+    const elapsed = Math.max(
+        0,
+        (Date.now() - startedAt) / 1000,
+        ordered.at(-1)?.time ?? 0
+    );
+
+    // Retain the last two minutes for the chart
+    environmentData = ordered.filter(
+        item => item.time >= elapsed - 120
+    );
+
+    const latest = environmentData.at(-1);
+
+    document.getElementById("temperature").textContent =
+        Number.isFinite(latest?.temperature)
+            ? latest.temperature.toFixed(1)
+            : "--";
+
+    document.getElementById("humidity").textContent =
+        Number.isFinite(latest?.humidity)
+            ? latest.humidity.toFixed(1)
+            : "--";
+
+    if (typeof d3 !== "undefined") {
+        renderEnvironment(elapsed);
+    }
+}
+
 // Display the current monitoring session
 function renderRealSession(session) {
+    const sessionChanged =
+        activeSession?.id !== session?.id;
+
     clearInterval(timer);
     timer = null;
+
+    if (sessionChanged) {
+        disconnectLiveSocket();
+    }
 
     activeSession = session;
     sessionKnown = true;
@@ -272,18 +342,139 @@ function renderRealSession(session) {
     if (session) {
         sessionStatus.textContent = "Running";
 
+        if (sessionChanged) {
+            environmentData = [];
+
+            document.getElementById("temperature").textContent = "--";
+            document.getElementById("humidity").textContent = "--";
+        }
+
         updateRealSessionDuration();
 
         timer = setInterval(
             updateRealSessionDuration,
             1000
         );
+
+        connectLiveSocket(session);
+
     } else {
+        disconnectLiveSocket();
+
         sessionStatus.textContent = "Ready";
         sessionDuration.textContent = "00:00:00";
     }
 
     updateRealSessionButtons();
+}
+
+function disconnectLiveSocket() {
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+
+    const socket = liveSocket;
+    liveSocket = null;
+
+    if (socket) {
+        socket.close();
+    }
+}
+
+function scheduleLiveReconnect(session) {
+    if (reconnectTimer !== null) {
+        return;
+    }
+
+    reconnectTimer = setTimeout(async () => {
+        reconnectTimer = null;
+
+        if (activeSession?.id !== session.id || liveSocket) {
+            return;
+        }
+
+        await loadActiveSession();
+
+        if (activeSession?.id === session.id && !liveSocket) {
+            scheduleLiveReconnect(session);
+        }
+    }, 2000);
+}
+
+function connectLiveSocket(session) {
+    if (isDemo || liveSocket || activeSession?.id !== session.id) {
+        return;
+    }
+
+    clearTimeout(reconnectTimer);
+    reconnectTimer = null;
+
+    const protocol = location.protocol === "https:"
+        ? "wss:" : "ws:";
+
+    const socket = new WebSocket(
+        `${protocol}//${location.host}/api/sessions/${session.id}/live`
+    );
+
+    liveSocket = socket;
+
+    sourceNotice.textContent = "Connecting to live sensor stream...";
+
+    socket.onopen = async () => {
+        if (liveSocket !== socket) {
+            return;
+        }
+
+        sourceNotice.textContent = "Live sensor stream connected.";
+
+        // Retrieve recent stored measurements once
+        try {
+            const readings = await sessionRequest(
+                `/api/sessions/${session.id}/readings/environment`
+            );
+
+            if (liveSocket === socket) {
+                applyEnvironmentReadings(readings, session);
+            }
+
+        } catch (error) {
+            console.error("Unable to load previous readings:", error);
+        }
+    };
+
+    socket.onmessage = event => {
+        if (liveSocket !== socket) {
+            return;
+        }
+
+        try {
+            const reading = JSON.parse(event.data);
+
+            if (
+                reading.type === "environment_reading" &&
+                reading.session_id === session.id
+            ) {
+                applyEnvironmentReadings([reading], session);
+            }
+
+        } catch (error) {
+            console.error("Invalid live measurement:", error);
+        }
+    };
+
+    socket.onclose = () => {
+        if (liveSocket !== socket) {
+            return;
+        }
+
+        liveSocket = null;
+
+        if (activeSession?.id === session.id) {
+            sourceNotice.textContent =
+                "Live stream disconnected. Reconnecting...";
+
+            scheduleLiveReconnect(session);
+        }
+    };
 }
 
 // Retrieve active session after loading the dashboard
@@ -333,9 +524,6 @@ async function startRealSession() {
         );
 
         renderRealSession(session);
-
-        sourceNotice.textContent =
-            "Session started. Live measurement streaming is not implemented yet.";
 
     } catch (error) {
         sourceNotice.textContent = error.message;
@@ -557,6 +745,10 @@ function drawChart(selector, data, options) {
         const scale = series.rightAxis ? secondaryY : y;
 
         const line = d3.line()
+            .defined(reading =>
+                Number.isFinite(reading.time) &&
+                Number.isFinite(reading[series.key])
+            )
             .x(reading => x(reading.time))
             .y(reading => scale(reading[series.key]));
 
@@ -742,4 +934,5 @@ stopButton.addEventListener("click", () => {
 
 window.addEventListener("pagehide", () => {
     clearInterval(timer);
+    disconnectLiveSocket();
 });

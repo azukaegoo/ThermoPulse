@@ -12,6 +12,9 @@ __pycache__/
 # IDE
 .idea/
 
+# local hardware scripts
+/scripts/
+
 # Environment variables
 .env
 
